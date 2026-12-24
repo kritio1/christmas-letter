@@ -6375,6 +6375,59 @@ body[data-share-theme="ice"] .to-name {
   transform: translate(-50%, 0);
 }
 
+
+/* 天空弯月：参考图右上方新月光效（与圣诞树、文字互不遮挡） */
+.sky-moon {
+  position: absolute;
+  right: 12%;
+  top: 12.5%;
+  width: 110px;
+  height: 110px;
+  z-index: 2;
+  pointer-events: none;
+}
+.moon-svg {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: block;
+  filter: drop-shadow(0 0 10px rgba(255, 240, 196, 0.62)) drop-shadow(0 0 30px rgba(140, 210, 255, 0.28));
+}
+.moon-halo {
+  position: absolute;
+  inset: -75%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 48% 52%,
+    rgba(255, 240, 198, 0.17) 0%,
+    rgba(128, 212, 220, 0.085) 34%,
+    rgba(76, 140, 218, 0.04) 56%,
+    rgba(40, 90, 180, 0) 74%);
+  animation: moon-halo-breathe 13s ease-in-out infinite;
+}
+@keyframes moon-halo-breathe {
+  0%, 100% { opacity: 0.82; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.06); }
+}
+@media (max-width: 959px) {
+  .sky-moon {
+    right: 11%;
+    top: 11.5%;
+    width: 68px;
+    height: 68px;
+  }
+}
+@media (max-width: 959px) and (max-height: 740px) {
+  .sky-moon {
+    right: 11%;
+    top: 11.5%;
+    width: 56px;
+    height: 56px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .moon-halo { animation: none !important; }
+}
+
 </style>
 </head>
 <body>
@@ -6622,6 +6675,28 @@ body[data-share-theme="ice"] .to-name {
       </div>
 
       <div id="scene-flash" class="scene-flash" aria-hidden="true"></div>
+
+      <div id="sky-moon" class="sky-moon" aria-hidden="true">
+        <div class="moon-halo"></div>
+        <svg class="moon-svg" viewBox="0 0 120 120">
+          <defs>
+            <linearGradient id="moonBodyGrad" x1="0.15" y1="0.1" x2="0.85" y2="0.95">
+              <stop offset="0%" stop-color="#fffef7" />
+              <stop offset="52%" stop-color="#ffefc4" />
+              <stop offset="100%" stop-color="#f2cb76" />
+            </linearGradient>
+            <mask id="crescentMask">
+              <rect x="0" y="0" width="120" height="120" fill="black" />
+              <circle cx="58" cy="62" r="35" fill="white" />
+              <circle cx="75" cy="47" r="32" fill="black" />
+            </mask>
+          </defs>
+          <g mask="url(#crescentMask)">
+            <rect x="0" y="0" width="120" height="120" fill="url(#moonBodyGrad)" />
+          </g>
+          <path d="M32 22 L33.6 27.4 L39 29 L33.6 30.6 L32 36 L30.4 30.6 L25 29 L30.4 27.4 Z" fill="#fff8dc" opacity="0.85" />
+        </svg>
+      </div>
 
       <header class="tree-topbar">
         <button id="music-btn" class="pill-btn music-btn" type="button" aria-pressed="false" aria-label="背景音乐：陈芳语《爱你》，点击开关">
@@ -7369,13 +7444,76 @@ void main() {
       } catch (_) {}
     }
 
+    // 柔和八音盒暖铃：纯八度泛音替代刺耳的 3 倍频泛音，低通滤波柔化起音，无金属尖锐感
+    warmBell(freq, when, dur, vol) {
+      if (!this.ctx) return;
+      const t = Math.max(when, this.ctx.currentTime);
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = Math.min(2400, freq * 2.4);
+      lp.Q.value = 0.45;
+      lp.connect(this.sfxBus);
+
+      const o1 = this.ctx.createOscillator();
+      o1.type = 'sine';
+      o1.frequency.value = freq;
+      const o2 = this.ctx.createOscillator();
+      o2.type = 'sine';
+      o2.frequency.value = freq * 2.0;
+
+      const g1 = this.ctx.createGain();
+      g1.gain.setValueAtTime(0.0001, t);
+      g1.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + 0.022);
+      g1.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+      const g2 = this.ctx.createGain();
+      g2.gain.setValueAtTime(0.0001, t);
+      g2.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol * 0.14), t + 0.015);
+      g2.gain.exponentialRampToValueAtTime(0.0001, t + dur * 0.42);
+
+      o1.connect(g1); g1.connect(lp);
+      o2.connect(g2); g2.connect(lp);
+      o1.start(t); o2.start(t);
+      o1.stop(t + dur + 0.08); o2.stop(t + dur * 0.45 + 0.08);
+    }
+
+    // 烟花绽放专属音效：轻暖低频「嘭」气声 + C 大调五声八音盒分解和弦（260ms 节流防连点嘈杂叠加）
+    fireworkChime() {
+      try {
+        if (!this.enabled || !this.ctx) return;
+        const nowMs = performance.now();
+        if (nowMs - (this.lastFwChime || 0) < 260) return;
+        this.lastFwChime = nowMs;
+
+        const t = this.ctx.currentTime + 0.02;
+        // 远处烟花绽放的柔和低频气声（经低通、无高频噪声，绝不刺耳）
+        const thump = this.ctx.createOscillator();
+        thump.type = 'sine';
+        thump.frequency.setValueAtTime(155, t);
+        thump.frequency.exponentialRampToValueAtTime(62, t + 0.32);
+        const thumpLp = this.ctx.createBiquadFilter();
+        thumpLp.type = 'lowpass';
+        thumpLp.frequency.value = 260;
+        const thumpG = this.ctx.createGain();
+        thumpG.gain.setValueAtTime(0.0001, t);
+        thumpG.gain.exponentialRampToValueAtTime(0.055, t + 0.035);
+        thumpG.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+        thump.connect(thumpG); thumpG.connect(thumpLp); thumpLp.connect(this.sfxBus);
+        thump.start(t); thump.stop(t + 0.5);
+
+        // 五声音阶（G4 A4 C5 D5 E5 G5）任选起始点顺次下行/上行三音，怎么组合都温暖和谐
+        const pent = [67, 69, 72, 74, 76, 79];
+        const startIdx = Math.floor(Math.random() * 3);
+        const dir = Math.random() < 0.5 ? 1 : -1;
+        for (let i = 0; i < 3; i++) {
+          const idx = Math.max(0, Math.min(pent.length - 1, startIdx + dir * i + (dir < 0 ? 2 : 0)));
+          this.warmBell(this.mtof(pent[idx]), t + 0.07 + i * 0.12, 2.6, 0.042 - i * 0.007);
+        }
+      } catch (_) {}
+    }
+
     sparkleChime() {
-      if (!this.enabled || !this.ctx) return;
-      const pool = [79, 83, 86, 88, 91, 95];
-      const t = this.ctx.currentTime;
-      for (let i = 0; i < 3; i++) {
-        this.bell(this.mtof(pool[Math.floor(Math.random() * pool.length)]), t + i * 0.09, 2.0, 0.065);
-      }
+      this.fireworkChime();
     }
 
     finaleChord() {
@@ -8145,6 +8283,7 @@ uniform float uPxPerUnit;
 uniform float uRefDist;
 uniform float uBeatPulse;
 uniform float uMotionScale;
+uniform float uRotY;
 uniform float uReflectMode;
 uniform float uWaterNdcY;
 uniform float uTreeBaseNdcY;
@@ -8177,19 +8316,19 @@ void main() {
   }
   float e = 1.0 - pow(max(0.0001, 1.0 - t), 3.0);
 
-  // 心形光环围绕树的拥抱式摆动（保持在面向观者 ±25° 内摆动，心形始终完整清晰）
-  float rotA = sin(uTime * 0.26) * 0.42 * uMotionScale;
-  float cr = cos(rotA), sr = sin(rotA);
-  vec3 swayPos = vec3(cr * aPos.x + sr * aPos.z, aPos.y + sin(uTime * 0.9) * 0.08 * uMotionScale, -sr * aPos.x + cr * aPos.z);
+  // 与圣诞树完全一致的旋转方向与角速度（同一 uRotY 与旋转矩阵），拖拽旋转时也同步跟随
+  float cr = cos(uRotY), sr = sin(uRotY);
+  float yBob = sin(uTime * 0.9) * 0.06 * uMotionScale;
 
-  // 成形时粒子从心形外侧旋入轨道
-  vec3 flyStart = vec3(aPos.x * 1.5, aPos.y - 2.0 - aMeta.z * 2.0, aPos.z * 1.5 + 3.0);
-  vec3 pos = mix(flyStart, swayPos, e);
+  // 成形时粒子从心形外侧旋入轨道（局部坐标插值后统一随树旋转）
+  vec3 flyStart = vec3(aPos.x * 1.45, aPos.y - 1.6 - aMeta.z * 1.8, aPos.z * 1.45 + 2.0);
+  vec3 localP = mix(flyStart, vec3(aPos.x, aPos.y + yBob, aPos.z), e);
+  vec3 pos = vec3(cr * localP.x + sr * localP.z, localP.y, -sr * localP.x + cr * localP.z);
 
   // 心跳双搏（沿心形中心平滑缩放）
   float bt = mod(uTime, 1.25);
   float pulse = exp(-sq(bt - 0.12) * 110.0) + 0.6 * exp(-sq(bt - 0.3) * 150.0);
-  vec3 hc = vec3(0.0, -0.8, 0.0);
+  vec3 hc = vec3(0.0, 1.8, 0.0);
   pos = hc + (pos - hc) * (1.0 + (pulse * 0.028 + uHeartBoost * 0.025) * uMotionScale);
 
   float tw = 0.72 + 0.28 * sin(uTime * (2.0 + aMeta.z * 3.0) + aMeta.z * 70.0);
@@ -8270,13 +8409,14 @@ void main() {
   const FIREWORK_VS = `
 precision highp float;
 attribute vec3 aDir;
-attribute vec4 aMeta;
+attribute vec4 aMeta; // x: 速度, y: 槽位(0..15), z: 子层, w: 随机种子
 
 uniform mat4 uViewProj;
 uniform float uTime;
 uniform float uPxPerUnit;
 uniform float uRefDist;
-uniform vec4 uFireworks[12];
+uniform vec4 uFireworks[16];
+uniform float uFwPalette[16];
 
 varying vec3 vColor;
 varying float vStyle;
@@ -8284,12 +8424,16 @@ varying float vStyle;
 void main() {
   int slot = int(aMeta.y + 0.5);
   vec4 fw = uFireworks[0];
-  for (int i = 0; i < 12; i++) {
-    if (i == slot) fw = uFireworks[i];
+  float palId = 0.0;
+  for (int i = 0; i < 16; i++) {
+    if (i == slot) { fw = uFireworks[i]; palId = uFwPalette[i]; }
   }
 
+  int layer = int(aMeta.z + 0.5);
+  float seed = aMeta.w;
+  float lifeSpan = layer == 0 ? 3.2 : (layer == 1 ? 2.85 : (layer == 2 ? 1.6 : 3.7));
   float age = uTime - fw.w;
-  if (age < 0.0 || age > 2.9) {
+  if (age < 0.0 || age > lifeSpan) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     gl_PointSize = 0.0;
     vColor = vec3(0.0);
@@ -8298,31 +8442,47 @@ void main() {
   }
 
   float speed = aMeta.x;
-  float travel = (1.0 - exp(-age * 2.25)) / 2.25;
+  float travel = (1.0 - exp(-age * 2.7)) / 2.7;
   vec3 pos = fw.xyz + aDir * speed * travel;
-  pos.y -= 0.92 * age * age;
+  pos.y -= (0.34 + float(layer) * 0.12) * age * age;
 
-  float pid = aMeta.z;
-  float seed = aMeta.w;
-  vec3 col;
-  if (pid < 0.5) {
-    col = vec3(1.0, 0.76, 0.32);
-  } else if (pid < 1.5) {
-    col = vec3(1.0, 0.25, 0.43);
-  } else if (pid < 2.5) {
-    col = vec3(0.22, 0.92, 0.64);
+  // 高饱和纯色系：亮芯同色系浅金化，避免跨色叠加泛白
+  vec3 cCore, cMid, cEnd;
+  if (palId < 0.5) {
+    cCore = vec3(1.0, 0.88, 0.56); cMid = vec3(1.0, 0.68, 0.18); cEnd = vec3(0.92, 0.38, 0.14);
+  } else if (palId < 1.5) {
+    cCore = vec3(0.78, 0.93, 1.0); cMid = vec3(0.28, 0.62, 1.0); cEnd = vec3(0.24, 0.36, 0.88);
+  } else if (palId < 2.5) {
+    cCore = vec3(1.0, 0.84, 0.88); cMid = vec3(1.0, 0.3, 0.52); cEnd = vec3(0.94, 0.38, 0.24);
+  } else if (palId < 3.5) {
+    cCore = vec3(0.8, 1.0, 0.86); cMid = vec3(0.16, 0.85, 0.48); cEnd = vec3(0.94, 0.66, 0.22);
   } else {
-    col = mix(vec3(1.0, 0.85, 0.52), vec3(0.78, 0.9, 1.0), seed);
+    cCore = vec3(0.94, 0.84, 1.0); cMid = vec3(0.62, 0.34, 0.98); cEnd = vec3(0.95, 0.48, 0.28);
   }
 
-  float life = clamp(1.0 - age / 2.9, 0.0, 1.0);
-  float tw = 0.62 + 0.38 * sin(uTime * 24.0 + seed * 90.0);
-  vColor = min(col * pow(max(0.0001, life), 1.45) * tw * 2.2 * (0.8 + 0.9 * exp(-age * 7.0)), vec3(5.0));
-  vStyle = step(0.45, seed);
+  float lifeT = clamp(age / lifeSpan, 0.0, 1.0);
+  float tipMix = clamp(speed / 11.0, 0.0, 1.0);
+  vec3 baseCol = mix(cMid, cCore, tipMix * 0.38);
+  vec3 col = mix(baseCol, cEnd, smoothstep(0.3, 1.0, lifeT));
+
+  float burst = 0.85 + 1.2 * exp(-age * 5.0);
+  float fade = pow(max(0.0001, 1.0 - lifeT), layer == 3 ? 1.15 : 1.35);
+  float tw;
+  if (layer == 3) {
+    float wv = 0.5 + 0.5 * sin(uTime * 20.0 + seed * 210.0);
+    tw = 0.3 + 0.7 * wv * wv;
+  } else {
+    tw = 0.86 + 0.14 * sin(uTime * (9.0 + seed * 7.0) + seed * 80.0);
+  }
+  // 发光亮度推到泛光阈值之上，让主芒带柔金光晕、内芯明亮璀璨
+  float layerGain = layer == 2 ? 2.4 : (layer == 0 ? 2.05 : (layer == 1 ? 1.5 : 1.35));
+  vColor = min(col * burst * fade * tw * layerGain, vec3(5.5));
+  vStyle = (layer == 0 && seed > 0.72) ? 1.0 : 0.0;
 
   gl_Position = uViewProj * vec4(pos, 1.0);
-  float size = (0.11 + seed * 0.12) * uPxPerUnit * (uRefDist / max(1.0, gl_Position.w));
-  gl_PointSize = clamp(size * (0.55 + life * 0.55), 1.0, 48.0);
+  float baseSize = layer == 0 ? (0.11 + seed * 0.05) : (layer == 1 ? (0.085 + seed * 0.04) : (layer == 2 ? 0.11 : 0.055));
+  float size = baseSize * uPxPerUnit * (uRefDist / max(1.0, gl_Position.w));
+  gl_PointSize = clamp(size * (0.48 + 0.52 * fade), 1.2, 42.0);
 }
 `;
 
@@ -8609,60 +8769,64 @@ void main() {
   // 环抱整棵树的 3D 爱心光环：纯正心形曲线（心尖在底环下、两翼环抱、顶瓣拱于星侧）
   function buildHeartData(scale) {
     const rows = [];
-    const gold = hexToRgb('#ffd56b');
-    const champagne = hexToRgb('#ffe9ad');
-    const softRose = hexToRgb('#ff5c8a');
+    const rose = hexToRgb('#ff5e93');
+    const softPink = hexToRgb('#ffa6c6');
+    const champagne = hexToRgb('#ffe19c');
 
-    const S = 0.42;
-    const KX = 1.04;
-    const YC = 0.35;
+    // 目标几何：心尖 y ≈ -2.78（树身中下段，树底裙摆自然露在心尖下方），
+    // 凹口 y ≈ 4.26（托在五角星下方凹口处），顶瓣最高点 y ≈ 6.6（拱在顶星左右两侧），最大半宽约 7.5
+    const S = 0.32;
+    const KX = 1.46;
+    const YC = 2.66;
 
     function heartPoint(u) {
       const hx = 16 * Math.pow(Math.sin(u), 3) * S * KX;
       const hy = (13 * Math.cos(u) - 5 * Math.cos(2 * u) - 2 * Math.cos(3 * u) - Math.cos(4 * u)) * S + YC;
-      // 平滑 3D 环抱弧度：两侧向观者方向弧形包拢，心尖略向后托住树底（无任何硬截断或变形）
-      const wz = 0.085 * hx * hx - 0.6;
+      // 前后浅弧纵深：正面看仍是标准心形，随树 3D 旋转到侧面时仍保持立体光环厚度（不塌成一条线）
+      const wz = 1.85 * Math.cos(u);
       return [hx, hy, wz];
     }
 
     // 从心尖(u=π)向左右两侧对称向上描绘至凹口，描边顺序 frac 为 0→1
-    const outlineCount = Math.round(8600 * scale);
+    const outlineCount = Math.round(9800 * scale);
     for (let i = 0; i < outlineCount; i++) {
       const half = i % 2;
       const frac = Math.floor(i / 2) / (outlineCount / 2);
       const u = half === 0 ? Math.PI - frac * Math.PI * 0.995 : Math.PI + frac * Math.PI * 0.995;
       const p = heartPoint(u);
-      const rgb = Math.random() < 0.68 ? gold : (Math.random() < 0.8 ? champagne : softRose);
+      const r = Math.random();
+      const rgb = r < 0.56 ? rose : (r < 0.8 ? softPink : champagne);
       rows.push([
-        p[0], p[1], p[2],
+        p[0] + rand(-0.03, 0.03), p[1] + rand(-0.03, 0.03), p[2] + rand(-0.06, 0.06),
         rgb[0], rgb[1], rgb[2],
-        rand(0.08, 0.13), frac, Math.random(), Math.random() < 0.2 ? 1 : 0, 0.85
+        rand(0.085, 0.13), frac, Math.random(), Math.random() < 0.18 ? 1 : 0, 0.92
       ]);
     }
 
-    // 沿同一精确曲线的柔粉外光晕（让爱心边缘泛出浪漫粉色柔光）
-    const haloCount = Math.round(420 * scale);
+    // 玫瑰柔光晕沿曲线轻铺（让粉色心环泛出柔和荧光边）
+    const haloCount = Math.round(520 * scale);
     for (let i = 0; i < haloCount; i++) {
       const frac = Math.random();
       const u = Math.PI - frac * Math.PI * 2 * 0.995;
       const p = heartPoint(u);
       rows.push([
         p[0], p[1], p[2],
-        1.0, 0.2, 0.42,
-        rand(0.55, 0.9), frac, Math.random(), 2, 0.048
+        1.0, 0.26, 0.5,
+        rand(0.48, 0.82), frac, Math.random(), 2, 0.042
       ]);
     }
 
-    // 沿曲线内外伴飞的细碎星尘（增加星光璀璨层次）
-    const dustCount = Math.round(2800 * scale);
+    // 伴飞细碎粉金星尘（参考图星尘边缘质感）
+    const dustCount = Math.round(3200 * scale);
     for (let i = 0; i < dustCount; i++) {
       const frac = Math.random();
       const u = Math.PI - frac * Math.PI * 2 * 0.995;
       const p = heartPoint(u);
+      const rgb = Math.random() < 0.5 ? softPink : champagne;
       rows.push([
-        p[0] + rand(-0.22, 0.22), p[1] + rand(-0.2, 0.2), p[2] + rand(-0.25, 0.25),
-        champagne[0], champagne[1], champagne[2],
-        rand(0.05, 0.085), frac, Math.random(), Math.random() < 0.25 ? 1 : 0, 0.62
+        p[0] + rand(-0.24, 0.24), p[1] + rand(-0.22, 0.22), p[2] + rand(-0.3, 0.3),
+        rgb[0], rgb[1], rgb[2],
+        rand(0.045, 0.08), frac, Math.random(), Math.random() < 0.25 ? 1 : 0, 0.6
       ]);
     }
 
@@ -8703,18 +8867,60 @@ void main() {
   function buildFireworkData(slots, perSlot) {
     const count = slots * perSlot;
     const arr = new Float32Array(count * 8);
+
+    function randUnitDir() {
+      const u = Math.random() * 2 - 1;
+      const phi = Math.random() * Math.PI * 2;
+      const rr = Math.sqrt(Math.max(0, 1 - u * u));
+      return [rr * Math.cos(phi), u * 0.95 + 0.05, rr * Math.sin(phi)];
+    }
+
     for (let s = 0; s < slots; s++) {
+      const mainSpokes = 56;
+      const mainDirs = [];
+      for (let k = 0; k < mainSpokes; k++) mainDirs.push({ d: randUnitDir(), v: rand(8.8, 11.0) * (Math.random() < 0.12 ? 1.15 : 1.0) });
+      const subSpokes = 72;
+      const subDirs = [];
+      for (let k = 0; k < subSpokes; k++) subDirs.push({ d: randUnitDir(), v: rand(5.2, 7.2) });
+
+      const mainN = Math.round(perSlot * 0.54);
+      const subN = Math.round(perSlot * 0.26);
+      const coreN = Math.round(perSlot * 0.05);
+      const mainRows = Math.ceil(mainN / mainSpokes);
+      const subRows = Math.ceil(subN / subSpokes);
+
       for (let i = 0; i < perSlot; i++) {
         const o = (s * perSlot + i) * 8;
-        const u = Math.random() * 2 - 1;
-        const phi = Math.random() * Math.PI * 2;
-        const sq = Math.sqrt(1 - u * u);
-        arr[o] = sq * Math.cos(phi);
-        arr[o + 1] = u * 0.92 + 0.1;
-        arr[o + 2] = sq * Math.sin(phi);
-        arr[o + 3] = rand(3.4, 7.8) * (Math.random() < 0.14 ? 1.35 : 1);
+        let dx, dy, dz, layer, speed;
+        if (i < mainN) {
+          const sp = mainDirs[i % mainSpokes];
+          const k = ((Math.floor(i / mainSpokes) + 0.5) / mainRows);
+          const kp = 0.3 + 0.7 * k + rand(-0.012, 0.012);
+          dx = sp.d[0] + rand(-0.005, 0.005); dy = sp.d[1] + rand(-0.005, 0.005); dz = sp.d[2] + rand(-0.005, 0.005);
+          speed = sp.v * kp;
+          layer = 0;
+        } else if (i < mainN + subN) {
+          const sp = subDirs[(i - mainN) % subSpokes];
+          const k = ((Math.floor((i - mainN) / subSpokes) + 0.5) / subRows);
+          const kp = 0.3 + 0.7 * k + rand(-0.018, 0.018);
+          dx = sp.d[0] + rand(-0.009, 0.009); dy = sp.d[1] + rand(-0.009, 0.009); dz = sp.d[2] + rand(-0.009, 0.009);
+          speed = sp.v * kp;
+          layer = 1;
+        } else if (i < mainN + subN + coreN) {
+          const d = randUnitDir();
+          dx = d[0]; dy = d[1]; dz = d[2];
+          speed = rand(0.4, 1.8);
+          layer = 2;
+        } else {
+          const d = randUnitDir();
+          dx = d[0]; dy = d[1]; dz = d[2];
+          speed = rand(3.2, 9.8);
+          layer = 3;
+        }
+        arr[o] = dx; arr[o + 1] = dy; arr[o + 2] = dz;
+        arr[o + 3] = speed;
         arr[o + 4] = s;
-        arr[o + 5] = s % 4;
+        arr[o + 5] = layer;
         arr[o + 6] = Math.random();
         arr[o + 7] = 0;
       }
@@ -8775,12 +8981,13 @@ void main() {
       this.snowCount = snow.count;
       this.snowBuffer = this.makeBuffer(snow.data);
 
-      const fwSlots = 12;
-      const fw = buildFireworkData(fwSlots, window.innerWidth < 768 ? 520 : 820);
+      const fwSlots = 16;
+      const fw = buildFireworkData(fwSlots, window.innerWidth < 768 ? 960 : 1600);
       this.fwCount = fw.count;
       this.fwBuffer = this.makeBuffer(fw.data);
-      this.fwUniformData = new Float32Array(48);
-      for (let i = 0; i < fwSlots; i++) this.fwUniformData[i * 4 + 3] = -100;
+      this.fwUniformData = new Float32Array(64);
+      this.fwPaletteData = new Float32Array(16);
+      for (let i = 0; i < fwSlots; i++) { this.fwUniformData[i * 4 + 3] = -100; this.fwPaletteData[i] = 0; }
       this.fwCursor = 0;
 
       this.ripples = new Float32Array(16);
@@ -8980,8 +9187,8 @@ void main() {
 
       const ndcX0 = 2 * sxFrac - 1;
       const ndcY0 = 1 - 2 * syFrac;
-      // 半宽与上下余量覆盖环抱整棵树的 3D 爱心光环范围（心形最大半宽约 7.1，心尖约 -6.8）
-      this.baseDist = this.solveFitDist(7.45, 7.5, 7.15, ndcX0, ndcY0, box, aspect);
+      // 半宽与上下余量覆盖参考图位置的心形光环范围（最大半宽约 7.5，心尖 -2.8，树底光环 -5.65）
+      this.baseDist = this.solveFitDist(w >= 960 ? 7.85 : 8.6, w >= 960 ? 7.4 : 7.9, 6.3, ndcX0, ndcY0, box, aspect);
       this.offsetM8 = 1 - 2 * sxFrac;
       this.offsetM9 = 2 * syFrac - 1;
       this.aspect = aspect;
@@ -9033,38 +9240,52 @@ void main() {
     }
 
     spawnFirework(x, y, z, timeSec, palette) {
-      let slot = (this.fwCursor++) % 12;
-      if (typeof palette === 'number') {
-        for (let k = 0; k < 12; k++) {
-          const cand = (slot + k) % 12;
-          if (cand % 4 === palette) {
-            slot = cand;
-            this.fwCursor = cand + 1;
-            break;
-          }
-        }
-      }
+      const slot = (this.fwCursor++) % 16;
       this.fwUniformData[slot * 4] = x;
       this.fwUniformData[slot * 4 + 1] = y;
       this.fwUniformData[slot * 4 + 2] = z;
       this.fwUniformData[slot * 4 + 3] = timeSec;
+      this.fwPaletteData[slot] = typeof palette === 'number' ? palette % 5 : 0;
     }
 
     fireworkShow(count) {
       const w = window.innerWidth;
+      // 非均匀节日烟花节奏：簇状齐放与停顿呼吸交替，避免机械等间隔
+      const rhythm = [0, 170, 540, 740, 1320, 1510, 2140, 2380, 2980, 3220];
+      // 5 组协调色板序列：香槟金、冰蓝星银、玫瑰香槟、香槟金、紫金/翡翠交替
+      const palSeq = [0, 0, 2, 0, 1, 0, 3, 0, 4, 0]; // 香槟金为主调，玫瑰/冰蓝/翡翠/紫少量点缀呼应
       for (let i = 0; i < count; i++) {
+        const delay = (rhythm[i % rhythm.length] + Math.floor(i / rhythm.length) * 4400 + rand(-30, 30)) * (reduceMotion ? 0.4 : 1);
+        const pal = palSeq[i % palSeq.length];
         window.setTimeout(() => {
-          const sideLeft = i % 2 === 0;
-          // 避开树顶星芒、Merry Christmas 标题与祝福文字区域
-          const sx = w >= 960
-            ? (sideLeft ? rand(0.06, 0.15) : rand(0.52, 0.62))
-            : (sideLeft ? rand(0.1, 0.24) : rand(0.76, 0.9));
-          const sy = w >= 960 ? rand(0.28, 0.56) : rand(0.08, 0.24);
+          const slotPick = i % 3;
+          let sx, sy;
+          if (w >= 960) {
+            // 桌面：左侧山前上空 / 树与祝福信之间峡谷上空 / 祝福信上方远空（避开月亮、标题与祝福文字）
+            if (slotPick === 0) { sx = rand(0.06, 0.15); sy = rand(0.32, 0.5); }
+            else if (slotPick === 1) { sx = rand(0.47, 0.54); sy = rand(0.31, 0.41); }
+            else { sx = rand(0.72, 0.83); sy = rand(0.3, 0.34); }
+          } else {
+            // 手机：圣诞树两侧上空，避开中央树体与下方祝福语
+            sx = (i % 2 === 0) ? rand(0.05, 0.18) : rand(0.82, 0.95);
+            sy = rand(0.18, 0.33);
+          }
           const p = this.ndcToWorldZ0(sx * 2 - 1, 1 - sy * 2);
-          this.spawnFirework(p[0], p[1], rand(-2, 2), performance.now() * 0.001, i % 4);
-          sound.sparkleChime();
-        }, reduceMotion ? i * 120 : i * 240);
+          const nowSec = performance.now() * 0.001;
+          this.spawnFirework(p[0], p[1], rand(-2.5, 1.5), nowSec, pal);
+
+          // 0.26 秒后在主烟花附近补一颗错位小伴花，增强主副层次
+          if (!reduceMotion) {
+            window.setTimeout(() => {
+              const ox = w >= 960 ? rand(-0.035, 0.035) : rand(-0.03, 0.03);
+              const oy = rand(-0.04, 0.05);
+              const p2 = this.ndcToWorldZ0((sx + ox) * 2 - 1, 1 - (sy + oy) * 2);
+              this.spawnFirework(p2[0], p2[1], rand(-3, 2), performance.now() * 0.001, (pal + 1) % 5);
+            }, 260);
+          }
+        }, delay);
       }
+      sound.fireworkChime();
     }
 
     ndcToWorldZ0(ndcX, ndcY) {
@@ -9297,6 +9518,7 @@ void main() {
         this.u1f(hp, 'uRefDist', refDist);
         this.u1f(hp, 'uBeatPulse', beatPulse);
         this.u1f(hp, 'uMotionScale', reduceMotion ? 0.2 : 1.0);
+        this.u1f(hp, 'uRotY', this.rotY);
         this.u1f(hp, 'uReflectMode', 0);
         gl.drawArrays(gl.POINTS, 0, this.heartCount);
 
@@ -9312,6 +9534,7 @@ void main() {
       this.u1f(fp, 'uPxPerUnit', uPxPerUnit);
       this.u1f(fp, 'uRefDist', refDist);
       this.u4fv(fp, 'uFireworks', this.fwUniformData);
+      { const l = fp.uniforms.uFwPalette; if (l) gl.uniform1fv(l, this.fwPaletteData); }
       gl.drawArrays(gl.POINTS, 0, this.fwCount);
 
       // ---------------- Pass 2：Bloom 亮度提取与多级高斯模糊 ----------------
@@ -9573,7 +9796,6 @@ void main() {
       renderer.starFlareTarget = 1.1;
       renderer.heartBoost = 1.4;
     }
-    sound.sparkleChime();
   });
 
   // 鼠标 / 触摸互动
