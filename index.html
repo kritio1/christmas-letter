@@ -6379,24 +6379,24 @@ body[data-share-theme="ice"] .to-name {
 /* 桌面端 Merry Christmas：整体置于爱心旋转包络之外的右上方干净天空，两行阶梯错位增强层次（手机端保持原布局不变） */
 @media (min-width: 960px) {
   .mc-title {
-    left: 48.5%;
-    top: 17.3%;
-    width: min(370px, 26vw);
+    left: 40.5%;
+    top: 16.2%;
+    width: min(380px, 27vw);
     text-align: left;
   }
   .mc-ornament {
-    width: 60%;
-    height: 18px;
-    margin: 0 0 0 4%;
+    width: 58%;
+    height: 2vh;
+    margin: 0 0 0.2vh 10%;
   }
   .mc-merry {
     display: block;
     padding-left: 0;
     padding-right: 0;
     text-align: left;
-    margin-left: 4%;
+    margin-left: 11%;
     margin-top: 0;
-    font-size: clamp(40px, 3.6vw, 52px);
+    font-size: min(3.4vw, 5.2vh);
     line-height: 1.12;
   }
   .mc-christmas {
@@ -6404,10 +6404,46 @@ body[data-share-theme="ice"] .to-name {
     padding-left: 0;
     padding-right: 0;
     text-align: left;
-    margin-left: 25%;
-    margin-top: 10px;
-    font-size: clamp(46px, 4.3vw, 62px);
-    line-height: 1.15;
+    margin-left: 26%;
+    margin-top: 1.1vh;
+    font-size: min(4.1vw, 6.1vh);
+    line-height: 1.18;
+  }
+
+  /* 祝福语：字号随视口高度自适应，整体居于标题下方舒适位置并增加段间留白 */
+  .letter-panel {
+    top: 61.5%;
+    right: clamp(48px, 7vw, 130px);
+    width: min(500px, 36.5vw);
+  }
+  .to-script {
+    font-size: min(3.4vw, 5.4vh);
+  }
+  .to-name {
+    font-size: min(clamp(23px, 2.2vw, 32px), 3.6vh);
+  }
+  .letter-rule {
+    margin-bottom: 1.4vh;
+  }
+  .letter-salutation {
+    margin-bottom: 1.8vh;
+  }
+  .letter-line {
+    font-size: min(clamp(15px, 1.38vw, 20px), 2.3vh);
+    line-height: 1.85;
+  }
+  .letter-lead {
+    font-size: min(clamp(20px, 2vw, 28px), 3.1vh);
+    line-height: 1.5;
+  }
+  .letter-lines .letter-line:nth-child(3) {
+    margin-top: 1.5vh;
+  }
+  .letter-finale {
+    margin-top: 2.2vh;
+  }
+  .finale-text {
+    font-size: min(clamp(30px, 3vw, 44px), 4.8vh);
   }
 }
 
@@ -9887,10 +9923,42 @@ void main() {
 
   let lastFrame = performance.now();
   let frameCount = 0;
+  // 桌面排版防重叠自适应：保证 Merry Christmas 与祝福语之间、祝福语与控制按钮之间始终有舒展净距
+  function adjustDesktopTitleLetterSpacing() {
+    if (window.innerWidth < 960) {
+      mcTitle.style.top = ''; mcTitle.style.transform = ''; letterPanel.style.top = ''; letterPanel.style.transform = '';
+      return;
+    }
+    // 先回到 CSS 设计值测量
+    mcTitle.style.top = ''; letterPanel.style.top = '';
+    const mc = mcTitle.getBoundingClientRect();
+    const lp = letterPanel.getBoundingClientRect();
+    const ctrl = document.querySelector('.control-buttons');
+    const ctrlTop = ctrl ? ctrl.getBoundingClientRect().top : window.innerHeight - 80;
+
+    const desiredGap = 28; // 标题底到祝福语顶最小净距
+    const minTitleTop = window.innerHeight * 0.152; // 极光帘幕下方安全顶线
+    const minBottomGap = 30; // 祝福语底到按钮最小净距
+
+    const overlapGap = mc.bottom + desiredGap - lp.top; // >0 表示标题与祝福信间距不足
+    const bottomOverflow = lp.bottom + minBottomGap - ctrlTop; // >0 表示祝福信底部离按钮太近
+    if (overlapGap <= 0 && bottomOverflow <= 0) return;
+
+    // 优先上移标题（受极光下方安全顶线约束），再将祝福语适度下移（受底部按钮净距约束）
+    const lpShiftDown = Math.max(0, bottomOverflow);
+    if (lpShiftDown > 0) letterPanel.style.top = 'calc(60% + ' + lpShiftDown.toFixed(1) + 'px)';
+    const lpAfter = letterPanel.getBoundingClientRect();
+    const needTitleShiftUp = Math.max(0, mc.bottom + desiredGap - lpAfter.top);
+    const canShiftUp = Math.max(0, mc.top - minTitleTop);
+    const actualUp = Math.min(needTitleShiftUp, canShiftUp);
+    if (actualUp > 0) mcTitle.style.top = (mc.top - actualUp) + 'px';
+  }
+
   function tick(nowMs) {
     frameCount++;
     if (renderer && glReady && (frameCount % 20 === 0)) {
       try { renderer.resize(); } catch (_) {}
+      try { adjustDesktopTitleLetterSpacing(); } catch (_) {}
     }
     const dt = Math.min(0.05, Math.max(0.001, (nowMs - lastFrame) / 1000));
     lastFrame = nowMs;
