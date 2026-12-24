@@ -6380,29 +6380,34 @@ body[data-share-theme="ice"] .to-name {
 @media (min-width: 960px) {
   .mc-title {
     left: 48.5%;
-    top: 19.2%;
+    top: 17.3%;
     width: min(370px, 26vw);
     text-align: left;
   }
   .mc-ornament {
-    width: 62%;
-    height: 20px;
-    margin: 0 0 2px 4%;
+    width: 60%;
+    height: 18px;
+    margin: 0 0 0 4%;
   }
   .mc-merry {
+    display: block;
     padding-left: 0;
     padding-right: 0;
     text-align: left;
     margin-left: 4%;
-    font-size: clamp(42px, 3.8vw, 56px);
+    margin-top: 0;
+    font-size: clamp(40px, 3.6vw, 52px);
+    line-height: 1.12;
   }
   .mc-christmas {
+    display: block;
     padding-left: 0;
     padding-right: 0;
     text-align: left;
     margin-left: 25%;
-    margin-top: -4px;
-    font-size: clamp(48px, 4.5vw, 68px);
+    margin-top: 10px;
+    font-size: clamp(46px, 4.3vw, 62px);
+    line-height: 1.15;
   }
 }
 
@@ -7781,7 +7786,7 @@ vec3 auroraLayer(vec2 uv) {
   float wave = 0.018 * sin(uv.x * 5.2 + uTime * 0.12)
              + 0.01 * sin(uv.x * 11.4 - uTime * 0.09 + 1.6)
              + (noise(vec2(uv.x * uAspect * 2.8 + uTime * 0.03, 1.7)) - 0.5) * 0.026;
-  float hemY = 0.875 + wave;
+  float hemY = 0.885 + wave;
   float dy = uv.y - hemY;
 
   // 帘幕垂直覆盖：下缘明亮，向上延展约 0.14 高度后柔和消散
