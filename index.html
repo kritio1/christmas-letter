@@ -6376,71 +6376,33 @@ body[data-share-theme="ice"] .to-name {
 }
 
 
-/* 夜空弯月旁的「月亮还要发光」小字：位置与 WebGL 弯月(uMoonUv)严格对应 */
-.moon-poem-note {
-  position: absolute;
-  z-index: 2;
-  margin: 0;
-  left: 85.5%;
-  top: 26.2%;
-  transform: translateX(-50%);
-  pointer-events: none;
-  white-space: nowrap;
-  font-family: var(--font-serif-cn);
-  font-weight: 300;
-  font-size: 14px;
-  line-height: 1.5;
-  letter-spacing: 0.26em;
-  padding-left: 0.26em;
-  color: rgba(238, 244, 252, 0.88);
-  text-shadow: 0 0 12px rgba(190, 215, 250, 0.32), 0 2px 8px rgba(4, 12, 26, 0.65);
-  animation: moon-note-breathe 10s ease-in-out infinite;
-}
-@keyframes moon-note-breathe {
-  0%, 100% { opacity: 0.8; }
-  50% { opacity: 1; }
-}
-@media (max-width: 959px) {
-  /* 手机端：弯月在左上夜空，文字横排在弯月右侧同一水平线上（位于爱心最高顶瓣上方与音乐按钮左侧） */
-  .moon-poem-note {
-    left: 68px;
-    top: 38px;
-    transform: translateY(-50%);
-    font-size: 10.5px;
-    letter-spacing: 0.14em;
-    padding-left: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .moon-poem-note { animation: none !important; opacity: 0.88; }
-}
-
 /* 桌面端 Merry Christmas：整体置于爱心旋转包络之外的右上方干净天空，两行阶梯错位增强层次（手机端保持原布局不变） */
 @media (min-width: 960px) {
   .mc-title {
     left: 48.5%;
-    top: 6.5%;
+    top: 19.2%;
     width: min(370px, 26vw);
     text-align: left;
   }
   .mc-ornament {
     width: 62%;
-    margin: 0 0 4px 4%;
+    height: 20px;
+    margin: 0 0 2px 4%;
   }
   .mc-merry {
     padding-left: 0;
     padding-right: 0;
     text-align: left;
     margin-left: 4%;
-    font-size: clamp(46px, 4.2vw, 64px);
+    font-size: clamp(42px, 3.8vw, 56px);
   }
   .mc-christmas {
     padding-left: 0;
     padding-right: 0;
     text-align: left;
     margin-left: 25%;
-    margin-top: -6px;
-    font-size: clamp(52px, 4.95vw, 74px);
+    margin-top: -4px;
+    font-size: clamp(48px, 4.5vw, 68px);
   }
 }
 
@@ -6692,7 +6654,6 @@ body[data-share-theme="ice"] .to-name {
 
       <div id="scene-flash" class="scene-flash" aria-hidden="true"></div>
 
-      <p class="moon-poem-note" aria-hidden="true">月亮还要发光</p>
 
       <header class="tree-topbar">
         <button id="music-btn" class="pill-btn music-btn" type="button" aria-pressed="false" aria-label="背景音乐：陈芳语《爱你》，点击开关">
@@ -6714,11 +6675,11 @@ body[data-share-theme="ice"] .to-name {
           <path d="M108 10 L110 13 L108 16 L106 13 Z" fill="#F2CF85" opacity="0.85" />
           <path d="M132 10 L134 13 L132 16 L130 13 Z" fill="#F2CF85" opacity="0.85" />
           <defs>
-            <linearGradient id="mcLineL" x1="0" y1="0" x2="1" y2="0">
+            <linearGradient id="mcLineL" gradientUnits="userSpaceOnUse" x1="14" y1="13" x2="104" y2="13">
               <stop offset="0%" stop-color="#F2CF85" stop-opacity="0" />
               <stop offset="100%" stop-color="#F2CF85" stop-opacity="0.85" />
             </linearGradient>
-            <linearGradient id="mcLineR" x1="0" y1="0" x2="1" y2="0">
+            <linearGradient id="mcLineR" gradientUnits="userSpaceOnUse" x1="136" y1="13" x2="226" y2="13">
               <stop offset="0%" stop-color="#F2CF85" stop-opacity="0.85" />
               <stop offset="100%" stop-color="#F2CF85" stop-opacity="0" />
             </linearGradient>
@@ -7816,10 +7777,11 @@ float starSoft(vec2 sp, float scale, float thresh) {
 }
 
 vec3 auroraLayer(vec2 uv) {
-  float wave = 0.04 * sin(uv.x * 5.2 + uTime * 0.12)
-             + 0.026 * sin(uv.x * 11.4 - uTime * 0.09 + 1.6)
-             + (noise(vec2(uv.x * uAspect * 2.8 + uTime * 0.03, 1.7)) - 0.5) * 0.07;
-  float hemY = 0.83 + wave;
+  // 极光帘幕稳定在上方天幕流动（收敛下缘起伏，不再下涌压住标题）
+  float wave = 0.018 * sin(uv.x * 5.2 + uTime * 0.12)
+             + 0.01 * sin(uv.x * 11.4 - uTime * 0.09 + 1.6)
+             + (noise(vec2(uv.x * uAspect * 2.8 + uTime * 0.03, 1.7)) - 0.5) * 0.026;
+  float hemY = 0.875 + wave;
   float dy = uv.y - hemY;
 
   // 帘幕垂直覆盖：下缘明亮，向上延展约 0.14 高度后柔和消散
@@ -7845,7 +7807,7 @@ vec3 auroraLayer(vec2 uv) {
   vec3 col = aurCol * curtain * 0.22 + vec3(0.1, 0.68, 0.42) * hemLine * rays * 0.07;
 
   // 第二条更淡的紫粉帘在左上方呼应
-  float hemY2 = 0.87 + 0.03 * sin(uv.x * 4.1 - uTime * 0.08 + 2.4);
+  float hemY2 = 0.90 + 0.016 * sin(uv.x * 4.1 - uTime * 0.08 + 2.4);
   float dy2 = uv.y - hemY2;
   float body2 = smoothstep(-0.015, 0.02, dy2) * exp(-max(dy2, 0.0) * 12.0);
   float rays2 = 0.5 + 0.5 * noise(vec2(shearX * 55.0 + 31.0, uTime * 0.18));
@@ -9201,9 +9163,8 @@ void main() {
       } else {
         // 移动端：树居顶部独立视区，花体横幅居中衔接，祝福信在下部
         sxFrac = 0.5;
-        // 手机端顶部为「月亮还要发光」弯月带留出约 9% 屏高纯净夜空，底部与 Merry Christmas 保持净距
-        syFrac = shortScreen ? 0.235 : 0.235;
-        box = { left: 0.05, right: 0.95, top: 0.095, bottom: shortScreen ? 0.372 : 0.4 };
+        syFrac = shortScreen ? 0.2 : 0.212;
+        box = { left: 0.05, right: 0.95, top: 0.035, bottom: shortScreen ? 0.392 : 0.418 };
       }
 
       const ndcX0 = 2 * sxFrac - 1;
@@ -9216,9 +9177,9 @@ void main() {
       this.horizonUv = w >= 960 ? 0.365 : 0.455;
       this.mtnScale = w >= 960 ? 1.0 : 0.5;
       // 弯月参数：与 .moon-poem-note 文案位置严格对齐（桌面 x=85.5%/uvY=0.80，手机 x=86.5%/uvY=0.886）
-      // 桌面：右上弯月（文字在下方）；手机：左上弯月（文字横排在右），均完全避开爱心旋转包络与音乐按钮
-      const mrPx = w >= 960 ? 36 : 16;
-      this.moonUv = w >= 960 ? { x: 0.855, y: 0.80 } : { x: 40 / w, y: 1 - 38 / h };
+      // 纯净弯月不带文字：桌面在右上极光下方，手机在右上角音乐按钮下方
+      const mrPx = w >= 960 ? 36 : 18;
+      this.moonUv = w >= 960 ? { x: 0.855, y: 0.80 } : { x: 1 - 42 / w, y: 1 - 108 / h };
       this.moonRadiusUv = mrPx / h;
       this.moonAa = 1.35 / mrPx;
     }
