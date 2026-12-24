@@ -6376,56 +6376,43 @@ body[data-share-theme="ice"] .to-name {
 }
 
 
-/* 天空弯月：参考图右上方纤细冷月（低亮度、细弯钩、柔和冷辉） */
-.sky-moon {
+/* 夜空弯月旁的「月亮还要发光」小字：位置与 WebGL 弯月(uMoonUv)严格对应 */
+.moon-poem-note {
   position: absolute;
-  right: 12%;
-  top: 12.5%;
-  width: 110px;
-  height: 110px;
   z-index: 2;
+  margin: 0;
+  left: 85.5%;
+  top: 26.2%;
+  transform: translateX(-50%);
   pointer-events: none;
+  white-space: nowrap;
+  font-family: var(--font-serif-cn);
+  font-weight: 300;
+  font-size: 14px;
+  line-height: 1.5;
+  letter-spacing: 0.26em;
+  padding-left: 0.26em;
+  color: rgba(238, 244, 252, 0.88);
+  text-shadow: 0 0 12px rgba(190, 215, 250, 0.32), 0 2px 8px rgba(4, 12, 26, 0.65);
+  animation: moon-note-breathe 10s ease-in-out infinite;
 }
-.moon-svg {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  display: block;
-  opacity: 0.68;
-  filter: drop-shadow(0 0 6px rgba(205, 224, 245, 0.22)) drop-shadow(0 0 18px rgba(130, 180, 230, 0.13));
-}
-.moon-halo {
-  position: absolute;
-  inset: -65%;
-  border-radius: 50%;
-  background: radial-gradient(circle at 48% 52%,
-    rgba(210, 228, 248, 0.08) 0%,
-    rgba(120, 190, 215, 0.04) 36%,
-    rgba(70, 125, 195, 0) 70%);
-  animation: moon-halo-breathe 13s ease-in-out infinite;
-}
-@keyframes moon-halo-breathe {
-  0%, 100% { opacity: 0.8; transform: scale(1); }
-  50% { opacity: 1; transform: scale(1.05); }
+@keyframes moon-note-breathe {
+  0%, 100% { opacity: 0.8; }
+  50% { opacity: 1; }
 }
 @media (max-width: 959px) {
-  .sky-moon {
-    right: 11%;
-    top: 11.5%;
-    width: 68px;
-    height: 68px;
-  }
-}
-@media (max-width: 959px) and (max-height: 740px) {
-  .sky-moon {
-    right: 11%;
-    top: 11.5%;
-    width: 56px;
-    height: 56px;
+  /* 手机端：弯月在左上夜空，文字横排在弯月右侧同一水平线上（位于爱心最高顶瓣上方与音乐按钮左侧） */
+  .moon-poem-note {
+    left: 68px;
+    top: 38px;
+    transform: translateY(-50%);
+    font-size: 10.5px;
+    letter-spacing: 0.14em;
+    padding-left: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .moon-halo { animation: none !important; }
+  .moon-poem-note { animation: none !important; opacity: 0.88; }
 }
 
 /* 桌面端 Merry Christmas：整体置于爱心旋转包络之外的右上方干净天空，两行阶梯错位增强层次（手机端保持原布局不变） */
@@ -6705,27 +6692,7 @@ body[data-share-theme="ice"] .to-name {
 
       <div id="scene-flash" class="scene-flash" aria-hidden="true"></div>
 
-      <div id="sky-moon" class="sky-moon" aria-hidden="true">
-        <div class="moon-halo"></div>
-        <svg class="moon-svg" viewBox="0 0 120 120">
-          <defs>
-            <linearGradient id="moonBodyGrad" x1="0.15" y1="0.1" x2="0.85" y2="0.95">
-              <stop offset="0%" stop-color="#eef3f8" />
-              <stop offset="55%" stop-color="#cdd9e8" />
-              <stop offset="100%" stop-color="#a6bbD3" />
-            </linearGradient>
-            <mask id="crescentMask">
-              <rect x="0" y="0" width="120" height="120" fill="black" />
-              <circle cx="58" cy="62" r="33" fill="white" />
-              <circle cx="67.5" cy="53.5" r="31.5" fill="black" />
-            </mask>
-          </defs>
-          <g mask="url(#crescentMask)">
-            <rect x="0" y="0" width="120" height="120" fill="url(#moonBodyGrad)" />
-          </g>
-          <path d="M32 22 L33.6 27.4 L39 29 L33.6 30.6 L32 36 L30.4 30.6 L25 29 L30.4 27.4 Z" fill="#e7eef8" opacity="0.55" />
-        </svg>
-      </div>
+      <p class="moon-poem-note" aria-hidden="true">月亮还要发光</p>
 
       <header class="tree-topbar">
         <button id="music-btn" class="pill-btn music-btn" type="button" aria-pressed="false" aria-label="背景音乐：陈芳语《爱你》，点击开关">
@@ -7751,6 +7718,9 @@ uniform vec2 uTreeCenterUv;
 uniform float uGlowStrength;
 uniform float uHorizon;
 uniform float uMtnScale;
+uniform vec2 uMoonUv;
+uniform float uMoonRadius;
+uniform float uMoonAa;
 
 float sq(float x) { return x * x; }
 
@@ -7936,6 +7906,27 @@ vec3 skyColor(vec2 uv, bool withStars) {
   }
 
   col += auroraLayer(uv);
+
+  // 「月亮还要发光」：夜空弯月与持续柔和呼吸的月光晕（画在天空层，湖面会自然倒映）
+  float mr = max(uMoonRadius, 0.001);
+  vec2 mp = (uv - uMoonUv) * vec2(uAspect, 1.0);
+  float md = length(mp);
+  float mBr = 0.88 + 0.1 * sin(uTime * 0.5) + 0.06 * sin(uTime * 0.31 + 1.4);
+  float mIn = exp(-md / (mr * 1.35)) * 0.2 * mBr;
+  float mMid = exp(-md / (mr * 3.4)) * 0.11 * mBr;
+  float mOut = exp(-md / (mr * 8.5)) * 0.04;
+  col += vec3(1.0, 0.96, 0.86) * mIn + vec3(0.74, 0.85, 1.0) * mMid + vec3(0.38, 0.56, 0.92) * mOut;
+
+  vec2 mq = mp / mr;
+  float oD = length(mq) - 1.0;
+  float iD = length(mq - vec2(0.22, 0.16)) - 0.93;
+  float csdf = max(oD, -iD);
+  float cres = 1.0 - smoothstep(-uMoonAa, uMoonAa, csdf);
+  float oLit = clamp(-oD / 0.34, 0.0, 1.0);
+  float mTex = noise(mq * 8.0) * 0.6 + noise(mq * 21.0) * 0.4;
+  vec3 mSurf = mix(vec3(0.78, 0.8, 0.85), vec3(0.98, 0.96, 0.89), 0.3 + 0.7 * oLit) * (0.94 + 0.1 * mTex);
+  col = mix(col, mSurf, cres);
+
   return col;
 }
 
@@ -9210,8 +9201,9 @@ void main() {
       } else {
         // 移动端：树居顶部独立视区，花体横幅居中衔接，祝福信在下部
         sxFrac = 0.5;
-        syFrac = shortScreen ? 0.2 : 0.212;
-        box = { left: 0.05, right: 0.95, top: 0.035, bottom: shortScreen ? 0.392 : 0.418 };
+        // 手机端顶部为「月亮还要发光」弯月带留出约 9% 屏高纯净夜空，底部与 Merry Christmas 保持净距
+        syFrac = shortScreen ? 0.235 : 0.235;
+        box = { left: 0.05, right: 0.95, top: 0.095, bottom: shortScreen ? 0.372 : 0.4 };
       }
 
       const ndcX0 = 2 * sxFrac - 1;
@@ -9223,6 +9215,12 @@ void main() {
       this.aspect = aspect;
       this.horizonUv = w >= 960 ? 0.365 : 0.455;
       this.mtnScale = w >= 960 ? 1.0 : 0.5;
+      // 弯月参数：与 .moon-poem-note 文案位置严格对齐（桌面 x=85.5%/uvY=0.80，手机 x=86.5%/uvY=0.886）
+      // 桌面：右上弯月（文字在下方）；手机：左上弯月（文字横排在右），均完全避开爱心旋转包络与音乐按钮
+      const mrPx = w >= 960 ? 36 : 16;
+      this.moonUv = w >= 960 ? { x: 0.855, y: 0.80 } : { x: 40 / w, y: 1 - 38 / h };
+      this.moonRadiusUv = mrPx / h;
+      this.moonAa = 1.35 / mrPx;
     }
 
     resize() {
@@ -9464,6 +9462,9 @@ void main() {
       this.u1f(bg, 'uGlowStrength', this.glowStrength);
       this.u1f(bg, 'uHorizon', this.horizonUv);
       this.u1f(bg, 'uMtnScale', this.mtnScale || 1.0);
+      this.u2f(bg, 'uMoonUv', this.moonUv.x, this.moonUv.y);
+      this.u1f(bg, 'uMoonRadius', this.moonRadiusUv);
+      this.u1f(bg, 'uMoonAa', this.moonAa);
       this.drawFullscreen(T.scene);
 
       gl.enable(gl.BLEND);
