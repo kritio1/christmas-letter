@@ -6376,7 +6376,7 @@ body[data-share-theme="ice"] .to-name {
 }
 
 
-/* 天空弯月：参考图右上方新月光效（与圣诞树、文字互不遮挡） */
+/* 天空弯月：参考图右上方纤细冷月（低亮度、细弯钩、柔和冷辉） */
 .sky-moon {
   position: absolute;
   right: 12%;
@@ -6391,22 +6391,22 @@ body[data-share-theme="ice"] .to-name {
   width: 100%;
   height: 100%;
   display: block;
-  filter: drop-shadow(0 0 10px rgba(255, 240, 196, 0.62)) drop-shadow(0 0 30px rgba(140, 210, 255, 0.28));
+  opacity: 0.68;
+  filter: drop-shadow(0 0 6px rgba(205, 224, 245, 0.22)) drop-shadow(0 0 18px rgba(130, 180, 230, 0.13));
 }
 .moon-halo {
   position: absolute;
-  inset: -75%;
+  inset: -65%;
   border-radius: 50%;
   background: radial-gradient(circle at 48% 52%,
-    rgba(255, 240, 198, 0.17) 0%,
-    rgba(128, 212, 220, 0.085) 34%,
-    rgba(76, 140, 218, 0.04) 56%,
-    rgba(40, 90, 180, 0) 74%);
+    rgba(210, 228, 248, 0.08) 0%,
+    rgba(120, 190, 215, 0.04) 36%,
+    rgba(70, 125, 195, 0) 70%);
   animation: moon-halo-breathe 13s ease-in-out infinite;
 }
 @keyframes moon-halo-breathe {
-  0%, 100% { opacity: 0.82; transform: scale(1); }
-  50% { opacity: 1; transform: scale(1.06); }
+  0%, 100% { opacity: 0.8; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.05); }
 }
 @media (max-width: 959px) {
   .sky-moon {
@@ -6426,6 +6426,35 @@ body[data-share-theme="ice"] .to-name {
 }
 @media (prefers-reduced-motion: reduce) {
   .moon-halo { animation: none !important; }
+}
+
+/* 桌面端 Merry Christmas：整体置于爱心旋转包络之外的右上方干净天空，两行阶梯错位增强层次（手机端保持原布局不变） */
+@media (min-width: 960px) {
+  .mc-title {
+    left: 48.5%;
+    top: 6.5%;
+    width: min(370px, 26vw);
+    text-align: left;
+  }
+  .mc-ornament {
+    width: 62%;
+    margin: 0 0 4px 4%;
+  }
+  .mc-merry {
+    padding-left: 0;
+    padding-right: 0;
+    text-align: left;
+    margin-left: 4%;
+    font-size: clamp(46px, 4.2vw, 64px);
+  }
+  .mc-christmas {
+    padding-left: 0;
+    padding-right: 0;
+    text-align: left;
+    margin-left: 25%;
+    margin-top: -6px;
+    font-size: clamp(52px, 4.95vw, 74px);
+  }
 }
 
 </style>
@@ -6681,20 +6710,20 @@ body[data-share-theme="ice"] .to-name {
         <svg class="moon-svg" viewBox="0 0 120 120">
           <defs>
             <linearGradient id="moonBodyGrad" x1="0.15" y1="0.1" x2="0.85" y2="0.95">
-              <stop offset="0%" stop-color="#fffef7" />
-              <stop offset="52%" stop-color="#ffefc4" />
-              <stop offset="100%" stop-color="#f2cb76" />
+              <stop offset="0%" stop-color="#eef3f8" />
+              <stop offset="55%" stop-color="#cdd9e8" />
+              <stop offset="100%" stop-color="#a6bbD3" />
             </linearGradient>
             <mask id="crescentMask">
               <rect x="0" y="0" width="120" height="120" fill="black" />
-              <circle cx="58" cy="62" r="35" fill="white" />
-              <circle cx="75" cy="47" r="32" fill="black" />
+              <circle cx="58" cy="62" r="33" fill="white" />
+              <circle cx="67.5" cy="53.5" r="31.5" fill="black" />
             </mask>
           </defs>
           <g mask="url(#crescentMask)">
             <rect x="0" y="0" width="120" height="120" fill="url(#moonBodyGrad)" />
           </g>
-          <path d="M32 22 L33.6 27.4 L39 29 L33.6 30.6 L32 36 L30.4 30.6 L25 29 L30.4 27.4 Z" fill="#fff8dc" opacity="0.85" />
+          <path d="M32 22 L33.6 27.4 L39 29 L33.6 30.6 L32 36 L30.4 30.6 L25 29 L30.4 27.4 Z" fill="#e7eef8" opacity="0.55" />
         </svg>
       </div>
 
@@ -9261,10 +9290,10 @@ void main() {
           const slotPick = i % 3;
           let sx, sy;
           if (w >= 960) {
-            // 桌面：左侧山前上空 / 树与祝福信之间峡谷上空 / 祝福信上方远空（避开月亮、标题与祝福文字）
-            if (slotPick === 0) { sx = rand(0.06, 0.15); sy = rand(0.32, 0.5); }
-            else if (slotPick === 1) { sx = rand(0.47, 0.54); sy = rand(0.31, 0.41); }
-            else { sx = rand(0.72, 0.83); sy = rand(0.3, 0.34); }
+            // 桌面：烟花集中在左侧山前与树右峡谷（Merry Christmas 下方、祝福信左侧），避开右上标题与月亮
+            if (slotPick === 0) { sx = rand(0.06, 0.15); sy = rand(0.3, 0.48); }
+            else if (slotPick === 1) { sx = rand(0.48, 0.55); sy = rand(0.35, 0.43); }
+            else { sx = rand(0.05, 0.13); sy = rand(0.24, 0.34); }
           } else {
             // 手机：圣诞树两侧上空，避开中央树体与下方祝福语
             sx = (i % 2 === 0) ? rand(0.05, 0.18) : rand(0.82, 0.95);
